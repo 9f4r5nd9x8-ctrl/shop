@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>夢想咖啡廳模擬器</title>
+    <style>
+        :root { --primary: #0984e3; --bg: #e1f5fe; --accent: #00b894; --danger: #d63031; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); margin: 0; padding: 0; color: #2d3436; user-select: none; }
+        
+        /* 狀態欄 */
+        .stats-bar { background: white; padding: 15px; display: flex; justify-content: space-around; box-shadow: 0 2px 10px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 100; }
+        .stat { text-align: center; }
+        .stat-val { display: block; font-weight: bold; color: var(--primary); font-size: 20px; }
+        .stat-label { font-size: 12px; color: #636e72; }
+
+        /* 遊戲主體 */
+        .container { padding: 20px; max-width: 500px; margin: auto; }
+        .cafe-display { background: white; height: 180px; border-radius: 20px; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; border: 3px solid var(--primary); font-size: 50px; flex-direction: column; position: relative; overflow: hidden; }
+        
+        /* 操作區 */
+        .action-card { background: white; border-radius: 15px; padding: 15px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .action-title { font-weight: bold; margin-bottom: 10px; color: var(--primary); border-left: 4px solid var(--primary); padding-left: 10px; }
+        
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        button { padding: 12px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 14px; }
+        button:active { transform: scale(0.95); }
+        .btn-buy { background: #dfe6e9; color: #2d3436; }
+        .btn-make { background: var(--primary); color: white; width: 100%; margin-top: 10px; font-size: 16px; }
+        .btn-upgrade { background: var(--accent); color: white; }
+
+        /* 消息提示 */
+        #log { font-size: 13px; height: 80px; overflow-y: auto; background: #2d3436; color: #dfe6e9; padding: 10px; border-radius: 10px; margin-top: 15px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+    <div class="stats-bar">
+        <div class="stat"><span class="stat-label">金錢</span><span class="stat-val" id="money">$100</span></div>
+        <div class="stat"><span class="stat-label">咖啡豆</span><span class="stat-val" id="beans">20</span></div>
+        <div class="stat"><span class="stat-label">等級</span><span class="stat-val" id="level">1</span></div>
+    </div>
+
+    <div class="container">
+        <div class="cafe-display" id="display">
+            <span id="emoji">🏠</span>
+            <div id="status-text" style="font-size: 16px; margin-top: 10px; color: #636e72;">咖啡廳營業中...</div>
+        </div>
+
+        <div class="action-card">
+            <div class="action-title">採購供應物</div>
+            <div class="btn-grid">
+                <button class="btn-buy" onclick="buyBeans(10, 30)">買 10 豆 ($30)</button>
+                <button class="btn-buy" onclick="buyBeans(50, 130)">買 50 豆 ($130)</button>
+            </div>
+        </div>
+
+        <div class="action-card">
+            <div class="action-title">製作咖啡</div>
+            <button class="btn-make" onclick="makeCoffee()">製作並售出招牌咖啡 (耗 2 豆)</button>
+        </div>
+
+        <div class="action-card">
+            <div class="action-title">店鋪升級</div>
+            <button class="btn-upgrade" id="upgrade-btn" onclick="upgradeStore()">升級裝修 ($500)</button>
+        </div>
+
+        <div id="log">系統: 歡迎來到你的咖啡廳！開始賺錢吧。</div>
+    </div>
+
+<script>
+    let state = {
+        money: 100,
+        beans: 20,
+        level: 1,
+        price: 15,
+        exp: 0
+    };
+
+    const logEl = document.getElementById('log');
+
+    function updateUI() {
+        document.getElementById('money').innerText = `$${state.money}`;
+        document.getElementById('beans').innerText = state.beans;
+        document.getElementById('level').innerText = state.level;
+        
+        if (state.level === 2) {
+            document.getElementById('emoji').innerText = "☕";
+            document.getElementById('upgrade-btn').innerText = "擴建店面 ($2000)";
+        } else if (state.level >= 3) {
+            document.getElementById('emoji').innerText = "🏢";
+            document.getElementById('upgrade-btn').innerText = "最高等級";
+            document.getElementById('upgrade-btn').disabled = true;
+        }
+    }
+
+    function addLog(msg) {
+        const div = document.createElement('div');
+        div.innerText = `> ${msg}`;
+        logEl.prepend(div);
+    }
+
+    function buyBeans(amount, cost) {
+        if (state.money >= cost) {
+            state.money -= cost;
+            state.beans += amount;
+            addLog(`花費 $${cost} 購買了 ${amount} 袋咖啡豆。`);
+            updateUI();
+        } else {
+            addLog("金錢不足，無法購買！");
+        }
+    }
+
+    function makeCoffee() {
+        if (state.beans >= 2) {
+            state.beans -= 2;
+            let earned = state.price + (state.level * 5); // 等級越高，售價越高
+            state.money += earned;
+            
+            // 隨機小事件
+            let rand = Math.random();
+            if (rand > 0.8) {
+                let tip = 10;
+                state.money += tip;
+                addLog(`客人非常滿意！額外給了 $${tip} 小費。`);
+            } else {
+                addLog(`售出一杯咖啡，收入 $${earned}。`);
+            }
+
+            // 特效
+            document.getElementById('display').style.borderColor = "#00b894";
+            setTimeout(() => document.getElementById('display').style.borderColor = "#0984e3", 200);
+            
+            updateUI();
+        } else {
+            addLog("咖啡豆用完了！快去採購。");
+            document.getElementById('display').style.borderColor = "#d63031";
+        }
+    }
+
+    function upgradeStore() {
+        let cost = state.level === 1 ? 500 : 2000;
+        if (state.money >= cost) {
+            state.money -= cost;
+            state.level++;
+            state.price += 10;
+            addLog(`店鋪升級完成！現在是 ${state.level} 級咖啡廳，售價提升！`);
+            updateUI();
+        } else {
+            addLog(`升級需要 $${cost}，你還不夠錢。`);
+        }
+    }
+
+    // 自動事件：咖啡豆價格波動
+    setInterval(() => {
+        if (Math.random() > 0.7) {
+            addLog("市場波動：咖啡豆價格暫時上漲！");
+        }
+    }, 15000);
+
+</script>
+</body>
+</html>
